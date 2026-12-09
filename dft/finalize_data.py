@@ -1,6 +1,6 @@
 """[master] Merge the embedding shards, apply the cosine filter, build teacher vectors + train.parquet.
 
-Same rules as the laptop (fine tune/build_training_data.py: encode_and_filter):
+Rules:
   parallel pairs need base cosine >= 0.40, mMARCO query->passage pairs >= 0.20;
   teacher = frozen base embedding of the English version of each side (-1 if none).
 """

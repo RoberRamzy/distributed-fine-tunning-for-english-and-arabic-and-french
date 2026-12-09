@@ -1,7 +1,7 @@
 """Distributed GradCache step: symmetric in-batch-negative InfoNCE over the GLOBAL batch
 + cosine distillation toward frozen English teacher vectors.
 
-Same loss as the laptop's CachedMNRLWithDistill (fine tune/train.py):
+Loss:
   mnrl    = 0.5 * (CE(scale * A @ P^T) + CE(scale * P @ A^T))   over all world*B pairs
   distill = w * sum_sides(1 - cos(emb, teacher)) / (2 * world*B)  (rows without teacher contribute 0)
 

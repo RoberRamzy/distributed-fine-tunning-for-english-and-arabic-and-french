@@ -6,7 +6,7 @@
   RANK=0 WORLD_SIZE=2 python -m dft.evaluate --model base     --tag base
   RANK=0 WORLD_SIZE=2 python -m dft.evaluate --model old_lora --tag old_lora
   RANK=0 WORLD_SIZE=2 python -m dft.evaluate --model $SHARED_ROOT/runs/<run>/merged --tag new
-Output: $SHARED_ROOT/results/<tag>/*.csv (same files/columns as the laptop's fine tune/evaluate.py).
+Output: $SHARED_ROOT/results/<tag>/*.csv.
 Port of fine tune/evaluate.py on the plain-torch encoder (no sentence-transformers).
 """
 

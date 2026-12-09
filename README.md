@@ -1,6 +1,6 @@
 # Distributed fine-tuning of BAAI/bge-m3 (AR / EN / FR alignment) on a 3-PC cluster
 
-This is the cluster version of the laptop pipeline in `../fine tune/`. It runs the same data, the same loss and the same evaluation, rebuilt for this hardware:
+LoRA fine-tuning of `BAAI/bge-m3` so that Arabic, English and French texts with the same meaning get close embeddings, distributed over this hardware:
 
 | Node | Hardware | Role |
 |---|---|---|
@@ -9,17 +9,17 @@ This is the cluster version of the laptop pipeline in `../fine tune/`. It runs t
 
 Workers run **PyTorch 1.12.1 built from source, CUDA 10.2, driver 470**. All three PCs are on the same VLAN.
 
-## How the cluster version differs from the laptop
+## Design choices for this hardware
 
-| Laptop (`fine tune/`) | Cluster (`distributed_finetune/`) | Why |
-|---|---|---|
-| sentence-transformers 6, peft, HF Trainer | plain torch: `dft/lora.py`, `dft/gradcache.py`, `dft/train.py` | the modern libraries need torch ≥ 2 |
-| bf16, 1 GPU, batch 256 / mini 32 | **fp32**, 2 GPUs × 128 pairs = **global batch 256**, mini-batch 8 | Kepler has no bf16 or fast fp16; 4 GB VRAM |
-| in-batch negatives from 1 GPU | embeddings are **all-gathered**, so the negatives come from the full 256 | same loss as the laptop (tested, see below) |
-| tokenization while training | **tokenized once on the master** (`tokens/`) | dual-core worker CPUs |
-| NCCL n/a | **gloo** backend, only LoRA gradients synced (~56 MB/step) | NCCL support on sm_30 is uncertain; 1 GbE is enough |
+| Choice | Why |
+|---|---|
+| plain torch: `dft/lora.py`, `dft/gradcache.py`, `dft/train.py` (no sentence-transformers / peft / HF Trainer) | current versions of those libraries need torch ≥ 2 |
+| **fp32**, 2 GPUs × 128 pairs = **global batch 256**, mini-batch 8 with gradient caching | Kepler has no bf16 or fast fp16; 4 GB VRAM |
+| embeddings are **all-gathered**, so every pair is contrasted with the full global batch of 256 | more in-batch negatives = better alignment |
+| **tokenized once on the master** (`tokens/`) | dual-core worker CPUs |
+| **gloo** backend, only LoRA gradients synced (~56 MB/step) | NCCL support on sm_30 is uncertain; 1 GbE is enough |
 
-The loss is identical to the laptop's `CachedMNRLWithDistill`: symmetric InfoNCE (scale 20) plus cosine distillation toward the frozen base model's English embedding (weight 1.0). `tests/test_equivalence.py` checks that the distributed gradient equals the single-process full-batch gradient (max difference ~1e-8).
+Loss: symmetric InfoNCE over the global batch (scale 20) plus cosine distillation toward the frozen base model's English embedding (weight 1.0), which keeps the English space stable. `tests/test_equivalence.py` checks that the distributed gradient equals the single-process full-batch gradient (max difference ~1e-8).
 
 ## Directory
 
@@ -113,7 +113,7 @@ bash scripts/02_encode_filter.sh         #   …then base-model embeddings on bo
 bash scripts/03_bench.sh                 # try `bash scripts/03_bench.sh 16` too: faster if it fits in 4 GB
 
 # 3. train
-bash scripts/04_train.sh smoke           # 8 steps: dev margin must rise (laptop: 0.219 → 0.304)
+bash scripts/04_train.sh smoke           # 8 steps: the dev margin must rise
 bash scripts/04_train.sh full            # default 60k pairs; override e.g. --max-samples 120000 --mini-batch-size 16
 bash scripts/status.sh                   # GPU use, last steps with ETA, dev checks (every 25 steps)
 bash scripts/stop.sh                     # stop; checkpoints every 25 steps are kept
@@ -141,7 +141,7 @@ When loading, sentence-transformers warns that `pooler.*` weights are missing. I
 | 04 training, 256 pairs/step | **~90–120 s/step (estimate): 60k pairs ≈ 7–8 h, 120k ≈ 13–16 h** |
 | 05 evaluation (3 models) | ~1–1.5 h |
 
-The laptop RTX 4070 needs 22–27 s per step. Each K5000 has about 2 TFLOPS of fp32 and no tensor cores, so expect the cluster to be roughly 4× slower than the laptop. `03_bench.sh` gives the real number. To go faster:
+Each K5000 has about 2 TFLOPS of fp32 and no tensor cores; the step time above is an estimate and `03_bench.sh` gives the real number. To go faster:
 - **`--lora-top-layers 12`:** LoRA only on the top 12 of the 24 layers, about 30% faster.
 - **`--mini-batch-size 16`:** if the bench shows it fits in 4 GB.
 - **Fewer pairs:** for example `--max-samples 30000`.
@@ -158,7 +158,7 @@ The laptop RTX 4070 needs 22–27 s per step. Each K5000 has about 2 TFLOPS of f
 | NFS permission denied | the export uses `all_squash` to `SSH_USER`; check `/etc/exports` and remount |
 | `transformers` import error on Python 3.8 | use Python 3.9/3.10 for the venv, or pin `transformers==4.33.3` |
 
-## Tests already run (on the laptop, CPU)
+## Tests already run (CPU)
 - `tests/test_equivalence.py`: LoRA merge is exact (8.9e-8). GradCache in 1 process and in **2 gloo processes** gives the same gradient as a plain full-batch backward (max difference 1.2e-8).
 - `dft.model` encoder vs sentence-transformers `BAAI/bge-m3`: cosine **1.0**. Old Egyptian LoRA through `dft.lora.load_peft_adapter` vs peft: cosine **0.99999994**.
 - Full pipeline dry run with a tiny model: import → 2-process training → checkpoint/resume → merge → split evaluation (rank 0 bitext suites, rank 1 retrieval) → report → merged folder loads with `SentenceTransformer`.

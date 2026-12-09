@@ -20,8 +20,8 @@ import pandas as pd
 
 from .paths import DATA as DATA_DIR, RESULTS as RESULTS_DIR, RUNS
 
-LABELS = {"base": "bge-m3 (base)", "old_lora": "old Egyptian LoRA", "new": "new AR/EN/FR LoRA (cluster)", "laptop_new": "new AR/EN/FR LoRA (laptop)"}
-COLORS = {"base": "#8a8f98", "old_lora": "#d9a441", "new": "#2b6cb0", "laptop_new": "#63b3ed"}
+LABELS = {"base": "bge-m3 (base)", "old_lora": "old Egyptian LoRA", "new": "new AR/EN/FR LoRA"}
+COLORS = {"base": "#8a8f98", "old_lora": "#d9a441", "new": "#2b6cb0"}
 
 
 def load(tags, name):
