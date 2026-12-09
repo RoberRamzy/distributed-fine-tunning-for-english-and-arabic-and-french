@@ -1,0 +1,21 @@
+{
+  "run_name": "bge-m3-ar-en-fr-news-cluster",
+  "max_samples": 60000,
+  "global_batch_size": 256,
+  "mini_batch_size": 8,
+  "max_seq_length": 256,
+  "epochs": 1.0,
+  "lr": 0.0002,
+  "warmup_ratio": 0.05,
+  "distill_weight": 1.0,
+  "lora_r": 32,
+  "lora_alpha": 64,
+  "lora_dropout": 0.05,
+  "lora_targets": "query,key,value,dense",
+  "lora_top_layers": 0,
+  "grad_checkpointing": true,
+  "dev_paragraphs": 300,
+  "eval_every": 25,
+  "save_every": 25,
+  "backend": "gloo"
+}

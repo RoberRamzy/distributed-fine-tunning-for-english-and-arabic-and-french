@@ -1,0 +1,10 @@
+{
+  "run_name": "smoke",
+  "max_samples": 512,
+  "global_batch_size": 64,
+  "mini_batch_size": 8,
+  "max_seq_length": 256,
+  "dev_paragraphs": 100,
+  "eval_every": 4,
+  "save_every": 4
+}

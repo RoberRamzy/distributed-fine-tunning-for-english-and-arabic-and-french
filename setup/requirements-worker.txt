@@ -1,0 +1,18 @@
+# Workers: Python 3.8-3.10, torch 1.12.1 (built from source, CUDA 10.2) comes from the system site-packages.
+# Nothing here depends on torch, so pip never tries to replace the source build.
+numpy==1.24.4            # torch 1.12 is built against numpy 1.x
+pandas==2.0.3
+pyarrow==14.0.2
+scikit-learn==1.3.2
+scipy==1.10.1
+transformers==4.36.2     # last line known to work with torch 1.12 (no torch>=2 requirement)
+tokenizers==0.15.2
+safetensors==0.4.2
+huggingface_hub==0.20.3
+tqdm==4.66.4
+regex==2024.4.28
+filelock==3.13.4
+pyyaml==6.0.1
+requests==2.31.0
+packaging==24.0
+fsspec==2024.3.1
