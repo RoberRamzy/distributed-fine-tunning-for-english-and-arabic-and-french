@@ -1,10 +1,10 @@
 """[master] Re-score travel English -> English retrieval with a country-name ground truth.
 
-Port of fine tune/rescore_travel_country.py. Instead of re-encoding (no GPU on the master) it reads
-the per-query top-10 rankings that dft.evaluate saved in results/<tag>/retrieval_travel_per_query.csv.
+Runs on the master without re-encoding: it reads the per-query top-10 rankings that dft.evaluate saved
+in results/<tag>/retrieval_travel_per_query.csv.
 
-The automatic travel labels (TF-IDF of the answer against templated country pages) point to the wrong
-country ~18% of the time. For English questions that name exactly one country, that country's page is
+The automatic travel labels (TF-IDF of the answer against templated country pages) can point to the
+wrong country; the share is reported in travel_en_en_label_noise.txt. For English questions that name exactly one country, that country's page is
 an unambiguous ground truth. Scored three ways:
   A. original labels, all en->en questions
   B. original labels, only the questions that name one country
@@ -40,7 +40,7 @@ def score(truths, rankings) -> pd.DataFrame:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tags", nargs="+", default=["base", "old_lora", "new"])
+    ap.add_argument("--tags", nargs="+", default=["base", "new"])
     args = ap.parse_args()
     corpus = pd.read_parquet(EVAL_DATA / "corpora" / "travel_corpus.parquet")
     corpus["doc_id"] = corpus["doc_id"].astype(str)
@@ -81,8 +81,6 @@ def main() -> None:
                 r[t] = round(S[(t, s)][met].mean() * 100, 1)
             if "base" in per and "new" in per:
                 r["Δ new vs base"] = round(r["new"] - r["base"], 1)
-                if "old_lora" in per:
-                    r["Δ old vs base"] = round(r["old_lora"] - r["base"], 1)
                 if met != "mrr":
                     b, n = S[("base", s)][met], S[("new", s)][met]
                     g, l = int(((n == 1) & (b == 0)).sum()), int(((n == 0) & (b == 1)).sum())

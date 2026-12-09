@@ -82,7 +82,7 @@ def merge_lora(model: nn.Module) -> nn.Module:
 
 
 def load_peft_adapter(model: nn.Module, adapter_dir: Path) -> nn.Module:
-    """Load a peft LoRA adapter (e.g. the old Egyptian LoRA export) and merge it into `model`."""
+    """Load a peft LoRA adapter trained on bge-m3 and merge it into `model`."""
     import json
     from safetensors.torch import load_file
 

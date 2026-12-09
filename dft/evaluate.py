@@ -3,11 +3,10 @@
   rank 0: news (+ mixed), ntrex, egyptian, sentences      rank 1: retrieval (legal + travel)
   with WORLD_SIZE=1 one worker runs everything.
 
-  RANK=0 WORLD_SIZE=2 python -m dft.evaluate --model base     --tag base
-  RANK=0 WORLD_SIZE=2 python -m dft.evaluate --model old_lora --tag old_lora
+  RANK=0 WORLD_SIZE=2 python -m dft.evaluate --model base --tag base
   RANK=0 WORLD_SIZE=2 python -m dft.evaluate --model $SHARED_ROOT/runs/<run>/merged --tag new
-Output: $SHARED_ROOT/results/<tag>/*.csv.
-Port of fine tune/evaluate.py on the plain-torch encoder (no sentence-transformers).
+  RANK=0 WORLD_SIZE=2 python -m dft.evaluate --model peft:/path/to/adapter --tag other   # any peft LoRA on bge-m3
+Output: $SHARED_ROOT/results/<tag>/*.csv. Uses the plain-torch encoder (no sentence-transformers).
 """
 
 from __future__ import annotations
@@ -38,9 +37,9 @@ class Encoder:
         self.device, self.max_len = device, max_len
         if spec == "base":
             self.model, self.tok = load_encoder(BASE_MODEL, device), load_tokenizer(BASE_MODEL)
-        elif spec == "old_lora":
+        elif spec.startswith("peft:"):
             self.model, self.tok = load_encoder(BASE_MODEL, device), load_tokenizer(BASE_MODEL)
-            load_peft_adapter(self.model, EVAL_DATA / "old_lora")
+            load_peft_adapter(self.model, Path(spec[len("peft:"):]))
         else:
             self.model, self.tok = load_encoder(spec, device), load_tokenizer(spec)
         self.model.eval()
@@ -157,7 +156,7 @@ SPLIT = {1: [list(SUITES)], 2: [["news", "ntrex", "egyptian", "sentences"], ["re
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True, help="'base', 'old_lora' or a merged model folder")
+    ap.add_argument("--model", required=True, help="'base', 'peft:<adapter dir>' or a merged model folder")
     ap.add_argument("--tag", required=True)
     ap.add_argument("--suites", default=None, help="comma list; default = this rank's share")
     ap.add_argument("--max-seq-length", type=int, default=512)

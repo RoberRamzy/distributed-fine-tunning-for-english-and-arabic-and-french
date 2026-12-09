@@ -1,4 +1,4 @@
-"""Cross-lingual metrics (copied from fine tune/common.py so results are directly comparable)."""
+"""Cross-lingual alignment metrics: translation retrieval, cosine margins, mixed-language bias."""
 
 from __future__ import annotations
 

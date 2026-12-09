@@ -1,6 +1,5 @@
 """[master, CPU] Download the parallel corpora and build the raw training pairs + held-out sets.
 
-Port of `fine tune/build_training_data.py` (collection part only, logic unchanged).
 The GPU part (cosine filter + teacher vectors) runs on the workers: see encode_shards.py / finalize_data.py.
 
 Writes to $SHARED_ROOT/data/:

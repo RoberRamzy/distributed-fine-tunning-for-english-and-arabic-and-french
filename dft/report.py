@@ -1,9 +1,7 @@
 """[master] Compare evaluation results across models and write $SHARED_ROOT/results/REPORT.md + charts.
 
-Port of fine tune/report.py.
-
-python report.py                       # tags: base old_lora new (those that exist)
-python report.py --tags base new
+  python -m dft.report                    # tags: base new (those that exist)
+  python -m dft.report --tags base other new
 """
 
 from __future__ import annotations
@@ -20,8 +18,8 @@ import pandas as pd
 
 from .paths import DATA as DATA_DIR, RESULTS as RESULTS_DIR, RUNS
 
-LABELS = {"base": "bge-m3 (base)", "old_lora": "old Egyptian LoRA", "new": "new AR/EN/FR LoRA"}
-COLORS = {"base": "#8a8f98", "old_lora": "#d9a441", "new": "#2b6cb0"}
+LABELS = {"base": "bge-m3 (base)", "new": "fine-tuned AR/EN/FR LoRA"}
+COLORS = {"base": "#8a8f98", "new": "#2b6cb0"}
 
 
 def load(tags, name):
@@ -70,7 +68,7 @@ def bar_chart(df, index_cols, metric, tags, title, path, ylabel):
 
 
 def rescored_section(df: pd.DataFrame) -> list[str]:
-    """Travel en->en re-scored with the country named in the question (rescore_travel_country.py)."""
+    """Travel en->en re-scored with the country named in the question (dft/rescore_travel.py)."""
     noise_f = RESULTS_DIR / "travel_en_en_label_noise.txt"
     wrong_pct, n_named = (noise_f.read_text().split() + ["?", "?"])[:2] if noise_f.exists() else ("?", "?")
     lines = [
@@ -79,17 +77,15 @@ def rescored_section(df: pd.DataFrame) -> list[str]:
         "The automatic travel labels come from char TF-IDF matching of the answer against country pages "
         "that all follow the same template, so many point to the wrong country "
         f"(**{wrong_pct}%** of the {n_named} English questions that name exactly one country). "
-        "Example: *\"slovakia maximum amount cash euros … customs\"* is labelled **Moldova**; "
-        "the new model returns **Slovak Republic**. "
         "Below, the same models are scored with the named country's page as the ground truth "
         "(mixed Arabic + English index). Script: `dft/rescore_travel.py`.",
         "",
     ]
-    cols = ["metric", "base", "old_lora", "new", "Δ new vs base", "Δ old vs base", "new: gained/lost",
-            "p (new vs base)"]
+    fixed = ["labels", "metric", "Δ new vs base", "new: gained/lost", "p (new vs base)"]
+    models = [c for c in df.columns if c not in fixed and not c.startswith("Δ ")]
+    cols = ["metric"] + models + [c for c in df.columns if c.startswith("Δ ")] + ["new: gained/lost", "p (new vs base)"]
     for label, part in df.groupby("labels", sort=True):
-        t = part[[c for c in cols if c in part.columns]].rename(columns={
-            "base": LABELS["base"], "old_lora": LABELS["old_lora"], "new": LABELS["new"]})
+        t = part[[c for c in cols if c in part.columns]].rename(columns={m: LABELS.get(m, m) for m in models})
         if "p (new vs base)" in t.columns:
             t["p (new vs base)"] = t["p (new vs base)"].map(
                 lambda v: "–" if pd.isna(v) else ("< 0.0001" if v < 0.0001 else f"{v:.4f}"))
@@ -98,14 +94,11 @@ def rescored_section(df: pd.DataFrame) -> list[str]:
     if {"Hit@1", "Hit@10"} <= set(c.index):
         h1, h10 = c.loc["Hit@1"], c.loc["Hit@10"]
         lines += [
-            f"**Reading:** with corrected labels all models find the right page in the top 10 about 98–99% of the "
-            f"time (new {h10['new']} vs base {h10['base']}, change {h10['Δ new vs base']:+.1f}, p = "
-            f"{h10['p (new vs base)']:.2f}). Most of the original drop came from label noise. "
-            f"What remains is a small, statistically significant **Hit@1** loss ({h1['Δ new vs base']:+.1f}, "
-            f"p = {h1['p (new vs base)']:.4f}): sometimes a page on a similar topic, often Arabic, ranks above "
-            f"the correct English page, which is the cost of removing the same-language preference. "
-            "It matters only if the single top result is used; a reranker on the top 10 "
-            "(e.g. the cached `BAAI/bge-reranker-v2-m3`) addresses it.",
+            f"**Corrected labels:** Hit@10 new {h10['new']} vs base {h10['base']} "
+            f"(change {h10['Δ new vs base']:+.1f}, p = {h10['p (new vs base)']:.4f}); "
+            f"Hit@1 new {h1['new']} vs base {h1['base']} "
+            f"(change {h1['Δ new vs base']:+.1f}, p = {h1['p (new vs base)']:.4f}). "
+            "p is an exact two-sided sign test on the queries that changed between the two models.",
             "",
         ]
     return lines
@@ -113,7 +106,7 @@ def rescored_section(df: pd.DataFrame) -> list[str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tags", nargs="+", default=["base", "old_lora", "new"])
+    ap.add_argument("--tags", nargs="+", default=["base", "new"])
     args = ap.parse_args()
     tags = [t for t in args.tags if (RESULTS_DIR / t).exists()]
     charts = RESULTS_DIR / "charts"
@@ -132,7 +125,7 @@ def main() -> None:
          ["src", "tgt"]),
         ("ntrex", "NTREX-128 news sentences (1997 × en/ar/fr)", ["src", "tgt"]),
         ("egyptian", "Egyptian Arabic ↔ English (held-out test split)", ["src", "tgt"]),
-        ("sentences", "test embedding/sentences.json (10 paragraphs × ar/en/fr)", ["src", "tgt"]),
+        ("sentences", "sentences.json (10 paragraphs × ar/en/fr)", ["src", "tgt"]),
     ]
     for name, title, idx in sections:
         df = load(tags, name)
@@ -162,7 +155,7 @@ def main() -> None:
 
     ret = load(tags, "retrieval")
     if ret is not None:
-        lines += ["## UAE legal / travel retrieval (corrected labels; regression guard)", ""]
+        lines += ["## UAE legal / travel retrieval (regression guard)", ""]
         for metric in ("hit_at_1", "hit_at_10", "mrr_at_10"):
             lines += [f"**{metric} (%)**", "", md(pivot(ret, ["dataset", "query_lang", "doc_lang"], metric, tags), 2), ""]
         for ds in ret["dataset"].unique():
